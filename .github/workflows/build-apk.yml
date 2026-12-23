@@ -16,17 +16,24 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - uses: android-actions/setup-android@v3
-
-      - uses: gradle/actions/setup-gradle@v3
-
-      - name: Install SDK packages & Build APK
+      - name: Install Android SDK & Build APK
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses > /dev/null
-          sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
-          echo "sdk.dir=$SDK_ROOT" > local.properties
-          gradle assembleDebug --stacktrace
+          set -e
+          SDK_DIR="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK_DIR/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline.zip"
+          unzip -q "$RUNNER_TEMP/cmdline.zip" -d "$SDK_DIR/cmdline-tools"
+          mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
+
+          yes | sdkmanager --sdk_root="$SDK_DIR" --licenses > /dev/null
+          sdkmanager --sdk_root="$SDK_DIR" "platforms;android-34" "build-tools;34.0.0"
+
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          gradle --no-daemon assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
