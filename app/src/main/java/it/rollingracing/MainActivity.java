@@ -1,4 +1,4 @@
-package it.rollingracing.game;
+package it.rollingracing;
 
 import android.app.Activity;
 import android.os.Bundle;
