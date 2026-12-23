@@ -1,41 +1,37 @@
-name: Build Rolling Racing APK
-
+name: Rolling Racing - Build APK
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '17'
-          distribution: 'temurin'
-
-      - name: Install Android SDK & Build APK
-        run: |
-          set -e
-          SDK_DIR="$RUNNER_TEMP/android-sdk"
-          mkdir -p "$SDK_DIR/cmdline-tools"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline.zip"
-          unzip -q "$RUNNER_TEMP/cmdline.zip" -d "$SDK_DIR/cmdline-tools"
-          mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
-
-          export ANDROID_HOME="$SDK_DIR"
-          export ANDROID_SDK_ROOT="$SDK_DIR"
-          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools:$PATH"
-
-          yes | sdkmanager --sdk_root="$SDK_DIR" --licenses > /dev/null
-          sdkmanager --sdk_root="$SDK_DIR" "platforms;android-34" "build-tools;34.0.0"
-
-          echo "sdk.dir=$SDK_DIR" > local.properties
-          gradle --no-daemon assembleDebug --stacktrace
-
-      - uses: actions/upload-artifact@v4
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
-          name: RollingRacing-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          gradle-version: '8.9'
+      - name: Build signed debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Prepare downloadable APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Rolling-Racing.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rolling-Racing-APK
+          path: dist/Rolling-Racing.apk
+          if-no-files-found: error
